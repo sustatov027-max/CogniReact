@@ -42,6 +42,8 @@ export default function Chats() {
     const [chatsFetched, setChatsFetched] = useState(false);
     const [searchParams] = useSearchParams();
     const [chatOpen, setChatOpen] = useState(searchParams.get("dm"));
+    const chatOpenRef = useRef(null);
+    chatOpenRef.current = chatOpen;
     const [chatMsgs, setChatMsgs] = useState({});
     const [startDmOnMessage, setStartDmOnMessage] = useState(null);
     const [connection, setConnection] = useState(null);
@@ -106,8 +108,10 @@ export default function Chats() {
     };
 
     const openChat = (chatId) => {
+        chatOpenRef.current = chatId;
         setChatOpen(chatId);
         setChatMsgs({});
+        setStartDmOnMessage(null);
         getMsgs(chatId, -1, false, 30);
     };
 
@@ -117,7 +121,10 @@ export default function Chats() {
     };
 
     const closeChat = () => {
+        chatOpenRef.current = null;
         setChatOpen(null);
+        setChatMsgs({});
+        setStartDmOnMessage(null);
     };
 
     const sendDeleteChat = (chatId) => {
@@ -192,12 +199,19 @@ export default function Chats() {
                 connectionRef.current.off("ChatRemoved");
                 connectionRef.current.off("Msgs");
                 connectionRef.current.off("NewMsg");
+                connectionRef.current.off("MsgEdited");
+                connectionRef.current.off("MsgDeleted");
+                connectionRef.current.off("ErrorResponse");
+                connectionRef.current.off("MsgsReaden");
                 connectionRef.current.stop();
             }
         };
     }, [currentToken]);
 
     const setupChatHandlers = (conn) => {
+        conn.on("ErrorResponse", (reason) => {
+            showToast(String(reason));
+        });
         // Обработчик списка чатов
         conn.on("ChatList", (notification) => {
             const updatedChats = {};
@@ -232,7 +246,7 @@ export default function Chats() {
             if (chat.isDm && chat.members?.length >= 2) {
                 const otherUserId = chat.members[0] === userId ? chat.members[1] : chat.members[0];
                 setDms(prev => ({...prev, [otherUserId]: chat.id}));
-                if (chatOpen === otherUserId) {
+                if (String(chatOpenRef.current) === String(otherUserId)) {
                     openChat(chat.id);
                 }
             }
@@ -248,28 +262,120 @@ export default function Chats() {
         });
 
         conn.on("Msgs", (msgs) => {
-            console.log("Messages received:", msgs);
-            if (msgs.length == 0 && (searchParams.get("dm") == chatOpen || searchParams.get("dm") == dms[userId]) && chatOpen != null) {
-                setStartDmOnMessage(true);
-                console.log("Will open new DM");
-            } else {
-                setStartDmOnMessage(false);
-                console.log("Will not open new DM");
+            const activeChatId = chatOpenRef.current;
+            if (activeChatId == null) return;
+            const activeMessages = msgs.filter(msg => String(msg.chatId) === String(activeChatId));
+            if (msgs.length > 0 && activeMessages.length === 0) {
+                return;
             }
-            
-            msgs.forEach(msg => {
-                setChatMsgs(prevChatMsgs => ({
-                    ...prevChatMsgs,
-                    [msg.messageId]: new MessageObject(msg)
-                }));
+            setStartDmOnMessage(msgs.length === 0 && String(searchParams.get("dm")) === String(activeChatId));
+            setChatMsgs(prev => {
+                const updated = { ...prev };
+                activeMessages.forEach(msg => {
+                    updated[msg.messageId] = new MessageObject(msg);
+                });
+                return updated;
             });
         });
 
         conn.on("NewMsg", (msg) => {
-            setChatMsgs(prevChatMsgs => ({
-                ...prevChatMsgs,
-                [msg.messageId]: new MessageObject(msg)
-            }));
+            const isIncoming = String(msg.senderId) !== String(userId);
+            const isActiveChat = String(msg.chatId) === String(chatOpenRef.current);
+            if (isActiveChat) {
+                setChatMsgs(prev => ({
+                    ...prev,
+                    [msg.messageId]: new MessageObject(msg)
+                }));
+            }
+
+            setChats(prev => {
+                const chat = prev[msg.chatId];
+                if (!chat) return prev;
+                const lastId = chat.lastMessage?.messageId ?? -1;
+                if (Number(msg.messageId) <= Number(lastId)) {
+                    return prev;
+                }
+                return {
+                    ...prev,
+                    [msg.chatId]: {
+                        ...chat,
+                        lastMessage: new MessageObject(msg),
+                        unreadCount: (chat.unreadCount ?? 0)
+                            + (isIncoming ? 1 : 0)
+                    }
+                };
+            });
+        });
+
+        conn.on("MsgEdited", (notification) => {
+            setChatMsgs(prev => {
+                const message = prev[notification.messageId];
+                if (!message) return prev;
+                return {
+                    ...prev,
+                    [notification.messageId]: {
+                        ...message,
+                        msg: notification.newMessage,
+                        isEdited: true
+                    }
+                };
+            });
+
+            setChats(prev => {
+                const chat = prev[notification.chatId];
+                if (!chat || chat.lastMessage?.messageId !== notification.messageId) {
+                    return prev;
+                }
+                return {
+                    ...prev,
+                    [notification.chatId]: {
+                        ...chat,
+                        lastMessage: {
+                            ...chat.lastMessage,
+                            msg: notification.newMessage,
+                            isEdited: true
+                        }
+                    }
+                };
+            });
+        });
+
+        conn.on("MsgDeleted", (notification) => {
+            setChatMsgs(prev => {
+                const updated = { ...prev };
+                delete updated[notification.messageId];
+                return updated;
+            });
+            setChats(prev => {
+                const chat = prev[notification.chatId];
+                if (!chat || chat.lastMessage?.messageId !== notification.messageId) {
+                    return prev;
+                }
+                return {
+                    ...prev,
+                    [notification.chatId]: {
+                        ...chat,
+                        lastMessage: {
+                            ...chat.lastMessage,
+                            msg: "Сообщение удалено"
+                        }
+                    }
+                };
+            });
+        });
+
+        conn.on("MsgsReaden", ({ chatId, unreadCount }) => {
+            setChats(prev => {
+                const chat = prev[chatId];
+                if (!chat) return prev;
+                return {
+                    ...prev,
+                    [chatId]: {
+                        ...chat,
+                        unreadCount
+                    }
+                };
+            });
         });
     };
 
@@ -287,6 +393,21 @@ export default function Chats() {
             tryOpenDm(chatOpen);
         }
     }, [chatsFetched]);
+
+    useEffect(() => {
+        if (!connection) return;
+        const sendHeartbeat = () => {
+            if (connection.state !== signalR.HubConnectionState.Connected) {
+                return;
+            }
+            connection.invoke("ImHere").catch(error => {
+                console.error("Ошибка ImHere:", error);
+            });
+        };
+        sendHeartbeat();
+        const timer = setInterval(sendHeartbeat, 1000);
+        return () => clearInterval(timer);
+    }, [connection]);
 
     if (!currentToken) {
         console.error("Token not found in localStorage");
@@ -309,6 +430,7 @@ export default function Chats() {
             />
             {chatOpen == null ||
                 <MessageList 
+                    key={chatOpen}
                     getUsername={getUsername} 
                     userId={userId} 
                     chatObject={chats[chatOpen]} 
