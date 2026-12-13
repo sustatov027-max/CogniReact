@@ -68,15 +68,60 @@ function Profile() {
 
   const [isLoading, setIsLoading] = useState(true);
 
-  const [userPosts, setUserPosts] = useState([]);
-  const [likedPosts, setLikedPosts] = useState({});
 
-  const togglePostLike = (postId) => {
-    setLikedPosts(current => ({
+  const [userPosts, setUserPosts] = useState([]);
+  const [pendingLikes, setPendingLikes] = useState({});
+  const [likeErrors, setLikeErrors] = useState({});
+
+
+  const togglePostLike = async (postId) => {
+    if (pendingLikes[postId]) return;
+
+    setPendingLikes(current => ({
       ...current,
-      [postId]: !current[postId]
+      [postId]: true
     }));
+
+    setLikeErrors(current => ({
+      ...current,
+      [postId]: ''
+    }));
+
+    try {
+      await store.togglePostLike(postId);
+
+      setUserPosts(current =>
+        current.map(post => {
+          if (post.id !== postId) return post;
+
+          const wasLiked = post.isReactedByCurrentUser;
+
+          return {
+            ...post,
+            isReactedByCurrentUser: !wasLiked,
+            reactionsCount: Math.max(
+              0,
+              post.reactionsCount + (wasLiked ? -1 : 1)
+            )
+          };
+        })
+      );
+    } catch (error) {
+      console.error('Failed to toggle post like:', error);
+
+      setLikeErrors(current => ({
+        ...current,
+        [postId]: 'Не удалось обновить лайк. Попробуйте ещё раз'
+      }));
+    } finally {
+      setPendingLikes(current => ({
+        ...current,
+        [postId]: false
+      }));
+    }
   };
+
+
 
   const [userFriends, setUserFriends] = useState([]);
   const [userFriendsAmount, setUserFriendsAmount] = useState([]);
@@ -772,17 +817,26 @@ const sendMessage = async (friendId) => {
                 <div className='post__actions'>
                   <button
                     type='button'
-                    className={`post__like${likedPosts[post.id] ? ' post__like--active' : ''}`}
+                    className={`post__like${post.isReactedByCurrentUser ? ' post__like--active' : ''}`}
                     onClick={() => togglePostLike(post.id)}
-                    aria-pressed={Boolean(likedPosts[post.id])}
-                    aria-label={likedPosts[post.id] ? 'Убрать отметку «Нравится»' : 'Поставить отметку «Нравится»'}
+                    disabled={Boolean(pendingLikes[post.id])}
+                    aria-pressed={Boolean(post.isReactedByCurrentUser)}
+                    aria-label={post.isReactedByCurrentUser
+                      ? 'Убрать отметку «Нравится»'
+                      : 'Поставить отметку «Нравится»'}
                   >
                     <svg className='post__like-icon' viewBox='0 0 24 24' aria-hidden='true'>
                       <path d='M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z' />
                     </svg>
                     <span>Нравится</span>
-                    <span className='post__like-count'>{likedPosts[post.id] ? 1 : 0}</span>
+                    <span className='post__like-count'>{post.reactionsCount ?? 0}</span>
                   </button>
+
+                  {likeErrors[post.id] && (
+                    <p className='post__like-error' role='alert'>
+                      {likeErrors[post.id]}
+                    </p>
+                  )}
                 </div>
               </li>
             )}

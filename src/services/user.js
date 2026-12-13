@@ -83,6 +83,15 @@ export const getUserPosts = async (userId) => {
     }
 }
 
+export const togglePostReaction = (postId) => {
+    return $api.post("/Post/ToggleReaction", null, {
+        params: {
+            postId,
+            reactionType: "like"
+        }
+    });
+};
+
 export const getUserFriends = async (userId) => {
     try {
         var URL = "/Friend/GetFriendsPreview?id=" + userId;

@@ -301,9 +301,10 @@
 
 .post__actions {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     border-top: 1px solid var(--col-bg-sections-hover);
     padding-top: 12px;
+    flex-direction: column;
 }
 
 .post__like {
@@ -345,6 +346,12 @@
 .post__like-count {
     min-width: 1ch;
     text-align: center;
+}
+
+.post__like-error {
+    color: #ff8585;
+    font-size: 12px;
+    margin-top: 6px;
 }
 
 .addons {
