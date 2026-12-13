@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ReactComponent as LogoSvg } from './img/logo.svg';
 import './LoginForm.css';
 import { Context } from '../../..';
@@ -14,6 +14,7 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
 
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   const {store} = useContext(Context);
 
@@ -74,6 +75,11 @@ function LoginForm() {
 
           <form onSubmit={onSubmit} className='login__form loginform'>
               <h1 className='loginform__header'>Вход в «COGNI»</h1>
+              {state?.logoutFailed && (
+                  <p className='loginform__error--enter' role='alert'>
+                      Вы вышли из аккаунта на этом устройстве. Не удалось завершить сессию на сервере.
+                  </p>
+              )}
               <input
                       value={user?.email}
                       onChange={(e) => setUser({ ...user, email: e.target.value })}

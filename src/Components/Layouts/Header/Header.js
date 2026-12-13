@@ -12,6 +12,7 @@ function Header() {
   const location = useLocation();
 
   const [userImage, setUserImage] = useState(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const navigate = useNavigate();
 
@@ -37,8 +38,17 @@ function Header() {
   };
 
   const logout = async () => {
-    let response = await store.logout();
-    navigate("/login");
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+
+    let logoutFailed = false;
+    try {
+      await store.logout();
+    } catch {
+      logoutFailed = true;
+    }
+
+    navigate("/login", { replace: true, state: { logoutFailed } });
   };
 
   const toFriends = async (request) => {
@@ -78,10 +88,10 @@ function Header() {
             </div>
           </div>
           <input onClick={(e) => toFriends(e.target.value)} onChange={(e) => search(e.target.value)} className='header__search' placeholder='Найти друга'></input>
-          <button onClick={logout} className="header__logout">
+          <button type="button" onClick={logout} disabled={isLoggingOut} className="header__logout">
             <div className="logout__button">
               <img src={userImage ? userImage : Placeholder} alt=" " className="logout__avatar"/>
-              <span className="logout__text">выйти</span>
+              <span className="logout__text">{isLoggingOut ? "выходим…" : "выйти"}</span>
             </div>
           </button>
         </nav>

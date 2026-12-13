@@ -20,6 +20,12 @@ export const checkUser = async (email) => {
     return await api.get("/User/ChekUser", { params: { login: email } });
 }
 
+export const revokeRefreshToken = (refreshToken) =>
+    api.post("/Token/Logout", undefined, {
+        headers: { "Refresh-Token": refreshToken },
+        timeout: 5000,
+    });
+
 //Валидация
 export const isFormValid = (user, passwordRepeat) => {
     var reply = {status: true, name: false, surname: false, email: false, password: false, passwordRepeat: false};

@@ -125,40 +125,11 @@ export default function Chats() {
 
     fetchUserImage();
 
-        setTimeout(() => {
+        const timer = setTimeout(() => {
             setCurrentToken(localStorage.getItem('aToken'));
         }, 500);
+        return () => clearTimeout(timer);
     }, []);
-
-    // Функция для установки соединения SignalR
-    const setupSignalRConnection = async () => {
-        if (!currentToken) {
-            console.error("No token for SignalR connection!");
-            return;
-        }
-
-        try {
-            const newConnection = new signalR.HubConnectionBuilder()
-                .withUrl(`${CHAT_API_URL}/chat/hub?token=${currentToken}`)
-                .withAutomaticReconnect()
-                .build();
-
-            newConnection.onclose(() => {
-                console.log("SignalR connection closed");
-            });
-
-            await newConnection.start();
-            console.log("SignalR connection established");
-            
-            setConnection(newConnection);
-            connectionRef.current = newConnection;
-            return newConnection;
-        } catch (err) {
-            console.error("Error establishing SignalR connection:", err);
-            showToast("Failed to connect to chat service");
-            return null;
-        }
-    };
 
     const getMsgs = (chatId, startId, toNew, amount) => {
         console.log("Requesting messages...", chatId, startId, toNew, amount);
@@ -239,13 +210,28 @@ export default function Chats() {
 
     // Эффект для управления подключением SignalR
     useEffect(() => {
+        if (!currentToken) return;
+
+        const conn = new signalR.HubConnectionBuilder()
+            .withUrl(`${CHAT_API_URL}/chat/hub?token=${currentToken}`)
+            .withAutomaticReconnect()
+            .build();
         let isMounted = true;
+        setConnection(null);
 
         const initConnection = async () => {
-            const conn = await setupSignalRConnection();
-            if (isMounted && conn) {
+            try {
+                await conn.start();
+                if (!isMounted) return;
+
+                connectionRef.current = conn;
                 setupChatHandlers(conn);
-                fetchChats(conn);
+                setConnection(conn);
+                await fetchChats(conn);
+            } catch (error) {
+                if (!isMounted) return;
+                console.error("Error establishing SignalR connection:", error);
+                showToast("Failed to connect to chat service");
             }
         };
 
@@ -254,18 +240,17 @@ export default function Chats() {
         return () => {
             isMounted = false;
             finishMessageAction(new Error("Подключение к чату закрыто."));
-            if (connectionRef.current) {
-                connectionRef.current.off("ChatList");
-                connectionRef.current.off("NewChatAdded");
-                connectionRef.current.off("ChatRemoved");
-                connectionRef.current.off("Msgs");
-                connectionRef.current.off("NewMsg");
-                connectionRef.current.off("MsgEdited");
-                connectionRef.current.off("MsgDeleted");
-                connectionRef.current.off("ErrorResponse");
-                connectionRef.current.off("MsgsReaden");
-                connectionRef.current.stop();
-            }
+            if (connectionRef.current === conn) connectionRef.current = null;
+            conn.off("ChatList");
+            conn.off("NewChatAdded");
+            conn.off("ChatRemoved");
+            conn.off("Msgs");
+            conn.off("NewMsg");
+            conn.off("MsgEdited");
+            conn.off("MsgDeleted");
+            conn.off("ErrorResponse");
+            conn.off("MsgsReaden");
+            conn.stop().catch(error => console.error("Error stopping SignalR connection:", error));
         };
     }, [currentToken]);
 

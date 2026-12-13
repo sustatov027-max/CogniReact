@@ -1,5 +1,6 @@
 import axios from "axios"
 import { COGNI_API_URL } from "./globals";
+import { revokeRefreshToken } from "./auth";
 
 const API_URL = "https://localhost:7055";
 
@@ -11,9 +12,14 @@ const $api = axios.create({
       },
 });
 
+let refreshRequest = null;
+let logoutRequest = null;
+let sessionVersion = 0;
+
 $api.interceptors.request.use((config) => {
     const accessToken = localStorage.getItem('aToken');
     const refreshToken = localStorage.getItem('rToken');
+    config.sessionVersion ??= sessionVersion;
 
     if (accessToken) {
         config.headers.Authorization = `Bearer ${accessToken}`;
@@ -26,16 +32,41 @@ $api.interceptors.request.use((config) => {
     return config;
 });
 
-const refreshAccessToken = async () => {
-    const { data } = await $api.get("/Token/Refresh", { skipAuthRefresh: true });
-    localStorage.setItem("aToken", data.accessToken);
-    localStorage.setItem("rToken", data.refreshToken);
-    return data.accessToken;
+const refreshAccessToken = () => {
+    refreshRequest ??= $api.get("/Token/Refresh", { skipAuthRefresh: true, timeout: 5000 })
+        .then(({ data }) => {
+            localStorage.setItem("aToken", data.accessToken);
+            localStorage.setItem("rToken", data.refreshToken);
+            return data.accessToken;
+        })
+        .finally(() => {
+            refreshRequest = null;
+        });
+    return refreshRequest;
+};
+
+export const endUserSession = () => {
+    if (logoutRequest) return logoutRequest;
+
+    sessionVersion++;
+    logoutRequest = (async () => {
+        if (refreshRequest) await refreshRequest.catch(() => {});
+
+        const refreshToken = localStorage.getItem("rToken");
+        if (refreshToken) await revokeRefreshToken(refreshToken);
+    })().finally(() => {
+        localStorage.removeItem("aToken");
+        localStorage.removeItem("rToken");
+        localStorage.removeItem("userId");
+        logoutRequest = null;
+    });
+    return logoutRequest;
 };
 
 $api.interceptors.response.use((response) => response, async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status !== 401 || !originalRequest || originalRequest.skipAuthRefresh) {
+    if (error.response?.status !== 401 || !originalRequest || originalRequest.skipAuthRefresh
+        || logoutRequest || originalRequest.sessionVersion !== sessionVersion) {
         throw error;
     }
 
@@ -44,7 +75,7 @@ $api.interceptors.response.use((response) => response, async (error) => {
         const newAccessToken = await refreshAccessToken();
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
     } catch (refreshError) {
-        if (!originalRequest.preservePageOnAuthError) {
+        if (originalRequest.sessionVersion === sessionVersion && !originalRequest.preservePageOnAuthError) {
             console.error("Ошибка при обновлении токена:", refreshError);
             localStorage.removeItem("aToken");
             localStorage.removeItem("rToken");
@@ -53,6 +84,7 @@ $api.interceptors.response.use((response) => response, async (error) => {
         throw refreshError;
     }
 
+    if (originalRequest.sessionVersion !== sessionVersion) throw error;
     return $api.request(originalRequest);
 });
 
