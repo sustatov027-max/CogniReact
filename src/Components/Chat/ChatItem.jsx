@@ -79,7 +79,7 @@ export default function ChatItem({
                 </div>
                 <div className="message__text">
                     {last_msg}
-                    {userId == chat.lastMessage.senderId && <></>/*unreaden_count*/}
+                    {unreaden_count}
                 </div>
             </div>
         </li>

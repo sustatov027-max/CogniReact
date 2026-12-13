@@ -92,6 +92,7 @@
     width: 100%;
     font-family: Montserrat;
     gap: 20px;
+    min-width: 0;
 }
 
 .message__header{
@@ -124,9 +125,12 @@
 }
 
 .message__text {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     color: var(--col-text-desc);
-    max-width: 320px;
+    width: 100%;
     overflow: hidden;
     word-wrap: break-word;
 }
@@ -136,6 +140,10 @@
     background: var(--col-bg-sections-hover);
     padding: 5px 10px;
     border-radius: 15px;
+    margin-left: auto;
+    margin-right: 4px;
+    flex-shrink: 0;
+    text-align: center;
 }
 
 .chat__header {
@@ -298,4 +306,12 @@
     margin-bottom: 25px;
     margin-left: -10px;
     cursor: pointer;
+}
+
+.chat__status--online {
+    color: #299a59;
+}
+
+.chat__status--typing {
+    color: #8065bd;
 }

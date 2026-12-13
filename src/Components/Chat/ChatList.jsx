@@ -6,8 +6,8 @@ import { Context } from "../..";
 
 export default function ChatList({chats, getUsername, userId, shown, onClick}) {
 
-    const [usersAvatars, setUsersAvatars] = useState(null);
-    const [usersMBTI, setUsersMBTI] = useState(null);
+    const [usersAvatars, setUsersAvatars] = useState(new Map());
+    const [usersMBTI, setUsersMBTI] = useState(new Map());
     const {store} = useContext(Context);
 
     let chatsTemp = Object.entries(chats);

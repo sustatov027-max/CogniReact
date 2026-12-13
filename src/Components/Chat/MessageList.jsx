@@ -9,6 +9,7 @@ import { ReactComponent as ArrowIcon } from './img/arrow.svg';
 import Placeholder from "./img/placeholder.png";
 import { Context } from "../..";
 import { useNavigate } from 'react-router-dom';
+import { HubConnectionState } from "@microsoft/signalr";
 
 // chatId is very important! We cant get it from chatObject due query param
 export default function MessageList({chatId, getUsername, chatObject, userId, onClose, chatMsgs, connectionRef, startDmOnMessage}) {
@@ -18,7 +19,6 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
     console.log("Message list conn: ", connectionRef);
     const sendMessage = async (ext=null) => {
         if (startDmOnMessage == null) {
-            // todo: notify that chat is loading
             console.log("Chat is loading, please wait");
             return;
         }
@@ -27,7 +27,6 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
         setInputText("");
         if (message != "" || (ext != null && ext.length > 0)) {
             // scrollToBottom();
-            connectionRef.current.invoke("readMessages", chatId, -1);
             if (startDmOnMessage) {
                 connectionRef.current.invoke("startDm", chatId, message);
             } else {
@@ -91,6 +90,7 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
             showToast("Error uploading files: " + error.message);
         }
     }
+
     let dmUser = chatObject == null ? chatId : chatObject.isDm ? (chatObject.members[0] == userId ? chatObject.members[1] : chatObject.members[0]) : null;
 
     const [usersMBTI, setUsersMBTI] = useState(null);
@@ -99,6 +99,100 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
     const [isLoading, setIsLoading] = useState(true);
 
     const navigate = useNavigate()
+
+    const [isOnline, setIsOnline] = useState(false);
+    const [isTyping, setIsTyping] = useState(false);
+
+    const lastTypingRef = useRef(0);
+
+    const lastReadRef = useRef(-1);
+    const hasChat = Boolean(chatObject);
+
+    useEffect(() => {
+        lastReadRef.current = -1;
+    }, [chatId]);
+
+    useEffect(() => {
+        if (isLoading) return;
+        const markAsRead = () => {
+            if (document.visibilityState !== "visible") return;
+            const conn = connectionRef.current;
+            if (conn?.state !== HubConnectionState.Connected) {
+                return;
+            }
+            const incomingMessages = Object.values(chatMsgs).filter(msg =>
+                String(msg.chatId) === String(chatId) && String(msg.senderId) !== String(userId) && !msg.isFunctional);
+            if (incomingMessages.length === 0) return;
+            const lastMessageId = Math.max(
+                ...incomingMessages.map(msg => Number(msg.messageId))
+            );
+            if (lastMessageId <= lastReadRef.current) return;
+            lastReadRef.current = lastMessageId;
+            conn.invoke("ReadMessages", chatId, lastMessageId).catch(error => {
+                if (lastReadRef.current === lastMessageId) {
+                    lastReadRef.current = -1;
+                }
+                    console.error("Ошибка отметки прочтения:", error);
+                });
+        };
+        markAsRead();
+        document.addEventListener("visibilitychange", markAsRead);
+        const timer = setInterval(markAsRead, 1000);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", markAsRead);
+        };
+    }, [chatId, chatMsgs, isLoading, userId, connectionRef]);
+
+    useEffect(() => {
+        const conn = connectionRef.current;
+        setIsOnline(false);
+        setIsTyping(false);
+        lastTypingRef.current = 0;
+        if (!conn || !dmUser) return;
+        const handleUsersOnline = (users) => {
+            setIsOnline(users[String(dmUser)] === true);
+        };
+        const handleChatsTyping = (typingChats) => {
+            const value = String(typingChats[chatId] ?? "0");
+            const typingUser = value.match(/^\[(.+)\]$/);
+            if (typingUser) {
+                setIsTyping(
+                    String(typingUser[1]) === String(dmUser)
+                );
+            } else {
+                setIsTyping(Number(value) > 1);
+            }
+        };
+        conn.on("UsersOnline", handleUsersOnline);
+        conn.on("ChatsTyping", handleChatsTyping);
+        const updateStatuses = () => {
+            if (conn.state !== HubConnectionState.Connected) {
+                setIsOnline(false);
+                setIsTyping(false);
+                return;
+            }
+            conn.invoke("GetUsersOnline", [String(dmUser)]).catch(error => {
+                setIsOnline(false);
+                console.error("Ошибка статуса:", error);
+            });
+
+            if (hasChat) {
+                conn.invoke("GetChatsTyping", [String(chatId)]).catch(error => {
+                    setIsTyping(false);
+                    console.error("Ошибка статуса набора:", error);
+                });
+            }
+        };
+
+        updateStatuses();
+        const timer = setInterval(updateStatuses, 1000);
+        return () => {
+            clearInterval(timer);
+            conn.off("UsersOnline", handleUsersOnline);
+            conn.off("ChatsTyping", handleChatsTyping);
+        };
+    }, [chatId, dmUser, hasChat, connectionRef]);
 
     useEffect(() => {
     
@@ -126,7 +220,24 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
 
         const toProfile = async (id) => {
             navigate("/profile/" + id);
-          };
+        };
+
+        const handleInputChange = (event) => {
+            const value = event.target.value;
+            setInputText(value);
+            const conn = connectionRef.current;
+            if (!value.trim() || !chatObject || document.visibilityState !== "visible" || conn?.state !== HubConnectionState.Connected) {
+                return;
+            }
+            const now = Date.now();
+            if (now - lastTypingRef.current < 500) {
+                return;
+            }
+            lastTypingRef.current = now;
+            conn.invoke("Typing", String(chatId)).catch(error => {
+                console.error("Ошибка Typing:", error);
+            });
+        };
 
         if (isLoading) {
             return <></>;
@@ -140,18 +251,29 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
                 <ArrowIcon className="chat__icon" onClick={(e) => onClose()}/>
                      <img onClick={(e) => toProfile(dmUser)} className="chat__img" src={usersAvatars.get(dmUser.toString()) ? usersAvatars.get(dmUser.toString()) : Placeholder}></img>
                      <div className="chat__info">
-                         <h2 className="chat__name">{chatName}</h2>
-                         <span className="chat__status">не в сети</span>
+                        <h2 className="chat__name">{chatName}</h2>
+                        <span className={`chat__status ${isTyping ? "chat__status--typing" : isOnline ? "chat__status--online" : "" }`}>
+                            {isTyping ? "печатает…" : isOnline ? "в сети" : "не в сети"}
+                        </span>
                      </div>
                      <span className="chat__type">{usersMBTI.get(dmUser.toString())}</span>
             </div>
             <div className="chat__dialog">
-                {Object.entries(chatMsgs).toReversed().map(([id, msg]) => (
-                    <MessageItem key={id} messageObject={msg} userId={userId}/>
-                ))}
+                {Object.entries(chatMsgs).filter(([, msg]) =>
+                        String(msg.chatId) === String(chatId)
+                    ).sort(([, a], [, b]) =>
+                        Number(b.messageId) - Number(a.messageId)
+                    ).map(([id, msg]) => (
+                        <MessageItem
+                            key={id}
+                            messageObject={msg}
+                            userId={userId}
+                            connectionRef={connectionRef}
+                        />
+                    ))}
             </div>
             <div className='chat__write'>
-                <input className="chat__input" value={inputText} onChange={(e) => setInputText(e.target.value)} placeholder="Сообщение"></input>
+                <input className="chat__input" value={inputText} onChange={handleInputChange} placeholder="Сообщение"></input>
                 <SubmitIcon onClick={(e) => sendMessage()} style={{width: "32px", height: "32px"}}/>
                 <SubmitIcon onClick={(e) => {document.getElementById("media-input").click()}} style={{width: "32px", height: "32px", rotate: "45deg"}}/>
                 {/* <SubmitIcon onClick={(e) => {document.getElementById("files-input").click()}} style={{width: "32px", height: "32px"}}/> */}
