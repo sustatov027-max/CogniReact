@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 import Placeholder from '../Profile/img/placeholder.png';
 import { Context } from '../..';
-import banner from '../Settings/img/banner-placeholder.png';
+import ArticleCover from './ArticleCover';
 
 function WikiMiniArticle({article, hidden}) {
 
@@ -39,7 +39,7 @@ function WikiMiniArticle({article, hidden}) {
 
   return (
     <li onClick={() => toArticle(article.idArticle)} className="wiki__item article" hidden={hidden}>
-        <span className="article__banner"><img src={article.articlePreview ? article.articlePreview : banner} className="article__img"></img></span>
+        <span className="article__banner"><ArticleCover src={article.articlePreview} className="article__img" /></span>
         <div className="article__author author">
             <img src={user?.activeAvatar || article.userProfilePicture || Placeholder} className="author__avatar" alt=""></img>
             <span className="author__info">

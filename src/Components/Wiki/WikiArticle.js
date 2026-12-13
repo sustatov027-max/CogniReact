@@ -4,6 +4,10 @@ import { ReactComponent as EditIcon } from './img/edit_article.svg';
 import { useParams } from 'react-router-dom';
 import { Context } from '../..';
 import ArticlePreviewInput from "./ArticlePreviewInput";
+import ArticleBodyEditor from "./ArticleBodyEditor";
+import ArticleCover from "./ArticleCover";
+import WikiOwnArticles from "./WikiOwnArticles";
+import { articleBodyIsTooLarge, articleBodyMarkup, articleBodyText } from "./articleBody";
 
 function WikiArticle() {
 
@@ -25,11 +29,17 @@ function WikiArticle() {
     let params = useParams()
 
     useEffect(() => {
+        let active = true;
         const fetchArticle = async () => {
             setIsLoading(true);
+            setIsEditing(false);
+            setPreviewFile(null);
+            setArticle(null);
+            setError("");
           
             try {
                 const articleData = await store.getArticle(params.wikiId);
+                if (!active) return;
                 if (!articleData) {
                     throw new Error("Статья не найдена");
                 }
@@ -37,14 +47,16 @@ function WikiArticle() {
                 setArticleName(articleData.articleName || "");
                 setArticleBody(articleData.articleBody || "");
             } catch (error) {
+                if (!active) return;
                 console.error("Ошибка загрузки статьи:", error);
                 setError("Не удалось загрузить статью");
             } finally {
-                setIsLoading(false);
+                if (active) setIsLoading(false);
             }
         };
     
         fetchArticle();
+        return () => { active = false; };
     }, [store, params.wikiId]);
 
     const startEditing = () => {
@@ -69,8 +81,13 @@ function WikiArticle() {
         e.preventDefault();
         if (isSaving) return;
 
-        if (!articleName.trim() || !articleBody.trim()) {
+        const plainText = articleBodyText(articleBody).trim();
+        if (!articleName.trim() || !plainText) {
             setError("Название и текст статьи не могут быть пустыми");
+            return;
+        }
+        if (articleBodyIsTooLarge(articleBody)) {
+            setError("Текст с изображениями слишком большой. Уменьшите размер изображений.");
             return;
         }
 
@@ -80,7 +97,9 @@ function WikiArticle() {
         try {
             const text = annotation.trim();
             const updatedArticle = await store.updateArticle(params.wikiId, articleName, articleBody, {
-                annotation: text !== (article.annotation ?? "").trim() ? text : undefined,
+                annotation: article.annotation?.trim()
+                    ? (text !== article.annotation.trim() ? text : undefined)
+                    : text || plainText.slice(0, 150),
                 articlePreviewFile: previewFile,
             });
             setArticle({ ...article, ...updatedArticle });
@@ -146,7 +165,7 @@ function WikiArticle() {
                                 />
                             </label>
                             <ArticlePreviewInput file={previewFile} onChange={setPreviewFile} currentPreview={article.articlePreview} disabled={isSaving} />
-                            <textarea className="new-article__text wiki__edit-textarea" value={articleBody} onChange={(e) => setArticleBody(e.target.value)} placeholder="Основной текст..." disabled={isSaving} />
+                            <ArticleBodyEditor value={articleBody} onChange={setArticleBody} disabled={isSaving} />
                             {error && <p className="wiki__edit-error" role="alert">{error}</p>}
                             <button type="submit" className="wiki__create-button" disabled={isSaving}>{isSaving ? "Сохранение…" : "Сохранить изменения"}</button>
                             <button type="button" className="wiki__cancel-button" onClick={cancelEditing} disabled={isSaving}>Отмена</button>
@@ -154,16 +173,18 @@ function WikiArticle() {
                     ) : (
                         <div className="wiki__write">
                             <h2 className="read-article__heading">{article.articleName}</h2>
-                            <pre className="read-article__text">{article.articleBody}</pre>
+                            {article.articlePreview && (
+                                <ArticleCover src={article.articlePreview} className="wiki__article-cover" alt="Обложка статьи" />
+                            )}
+                            <div
+                                className="wiki__body-text wiki__body-text--read"
+                                dangerouslySetInnerHTML={{ __html: articleBodyMarkup(article.articleBody ?? "") }}
+                            />
                         </div>
                     )}
                 </section>
 
-                <section className="wiki__types types">
-                    <h3 className="types__heading">Ваши статьи</h3>
-                    <ul className="types__list">
-                    </ul>
-                </section>
+                <WikiOwnArticles currentArticle={article} />
            </div>
         </div>
     );

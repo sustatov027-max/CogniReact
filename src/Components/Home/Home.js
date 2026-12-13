@@ -52,7 +52,7 @@ function Home() {
                 {location.pathname === "/about" && <About />}
                 {location.pathname === "/messages" && <Chats />}
                 {location.pathname === "/wiki" && <Wiki/>}
-                {location.pathname === '/wiki/' + params.wikiId && <WikiArticle/>}
+                {location.pathname === '/wiki/' + params.wikiId && <WikiArticle key={params.wikiId}/>}
                 {location.pathname === "/wiki/create" && <WikiCreate/>}
             </div>
             </div>

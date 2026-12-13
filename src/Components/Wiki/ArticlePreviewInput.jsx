@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import ArticleCover from "./ArticleCover";
 
 export default function ArticlePreviewInput({ file, onChange, currentPreview, disabled }) {
     const input = useRef(null);
@@ -35,7 +36,7 @@ export default function ArticlePreviewInput({ file, onChange, currentPreview, di
     return (
         <div className="wiki__preview-field">
             <p className="wiki__preview-label">Обложка статьи</p>
-            {imageUrl && <img className="wiki__preview-image" src={imageUrl} alt="Обложка статьи" />}
+            {imageUrl && <ArticleCover className="wiki__preview-image" src={imageUrl} alt="Обложка статьи" />}
             <input ref={input} aria-label="Файл обложки статьи" type="file" accept="image/*" onChange={selectFile} disabled={disabled} hidden />
             <div className="wiki__preview-actions">
                 <button type="button" disabled={disabled} onClick={() => input.current.click()}>
