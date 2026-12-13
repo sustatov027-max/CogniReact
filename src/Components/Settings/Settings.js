@@ -15,7 +15,7 @@ function Settings() {
   const [userName, setUserName] = useState(null);
   const [userSurname, setUserSurname] = useState(null);
   const [userDescription, setUserDescription] = useState(null);
-  const [userImage, setUserImage] = useState(null);
+  const [userAvatarImage, setUserAvatarImage] = useState(null);
   const [userBannerImage, setUserBannerImage] = useState(null);
   const [userTypeMBTI, setUserTypeMBTI] = useState(null);
 
@@ -146,6 +146,34 @@ function Settings() {
     if(response) {
       hideModel();
       window.location.reload();
+    }
+  };
+
+  const onRemoveImageAvatar = async () => {
+    if (!window.confirm('Вы действительно хотите удалить аватар?')) {
+        return;
+    }
+
+    setIsUploading(true);
+
+    try {
+        await store.removeImageAvatar();
+
+        setUserAvatarImage(null);
+        setNewImage([]);
+        hideModel();
+
+        alert('Аватар удалён. Установлен стандартный автар.');
+    } catch (error) {
+        console.error('Ошибка удаления аватара:', error);
+
+        if (error.response) {
+            alert('Не удалось удалить аватар. Попробуйте ещё раз.');
+        } else {
+            alert('Не удалось связаться с сервером. Проверьте подключение.');
+        }
+    } finally {
+        setIsUploading(false);
     }
   };
 
@@ -280,7 +308,7 @@ function Settings() {
         } else {
           setUserDescription(userInfo.description);
         }
-        setUserImage(userInfo.activeAvatar);
+        setUserAvatarImage(userInfo.activeAvatar);
         setUserBannerImage(userInfo.bannerImage);
         setUserTypeMBTI(userInfo.typeMbti);
       } catch (error) {
@@ -337,11 +365,16 @@ function Settings() {
         >
             {isUploading ? 'Загрузка...' : 'Сохранить изображение'}
         </button>
+        {imageSpec === 1 && (
+              <button type="button" className="modal__button" onClick={onRemoveImageAvatar} disabled={isUploading}>
+                  Удалить аватар
+              </button>
+        )}
         {imageSpec === 2 && (
               <button type="button" className="modal__button" onClick={onRemoveImageBanner} disabled={isUploading}>
                   Удалить обложку
               </button>
-            )}
+        )}
         </form>
         </div>
       }
@@ -364,7 +397,7 @@ function Settings() {
         <div className="settings__profile">
           <section className="settings__human human">
             <div className="human__left">
-              <span className="human__avatar-border"><img onClick={(e) => showModel(1)} src={userImage} alt=" " className="human__avatar"/><span className="human__avatar-edit">+</span></span>
+              <span className="human__avatar-border"><img onClick={(e) => showModel(1)} src={userAvatarImage} alt=" " className="human__avatar"/><span className="human__avatar-edit">+</span></span>
               <span className="human__mbti"></span>
             </div>
             <div className="human__right">
