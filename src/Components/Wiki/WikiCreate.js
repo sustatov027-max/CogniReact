@@ -3,6 +3,7 @@ import './Wiki.css';
 import { Context } from '../..';
 import { ReactComponent as EditIcon } from './img/edit_article.svg';
 import { useNavigate } from "react-router-dom";
+import ArticlePreviewInput from "./ArticlePreviewInput";
 
 function WikiCreate() {
 
@@ -10,23 +11,40 @@ function WikiCreate() {
 
     const {store} = useContext(Context);
 
-    const [articleHeading, setArticleHeading] = useState(null);
+    const [articleHeading, setArticleHeading] = useState("");
     const [articleText, setArticleText] = useState('');
+    const [annotation, setAnnotation] = useState("");
     const [articleHeight, setArticleHeight] = useState('400px');
+    const [previewFile, setPreviewFile] = useState(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [error, setError] = useState("");
 
-    const onCreateArticle = async (userId, articleName, articleBody) => {
-        var response = await store.createArticle(userId, articleName, articleBody);
-        if(response) {
+    const onSubmitArticle = async (event) => {
+        event.preventDefault();
+        if (isSaving) return;
+        if (!articleHeading.trim() || !articleText.trim()) {
+            setError("Название и текст статьи не могут быть пустыми");
+            return;
+        }
+
+        setError("");
+        setIsSaving(true);
+        try {
+            const userId = localStorage.getItem('userId');
+            await store.createArticle(userId, articleHeading, articleText, {
+                annotation: annotation.trim(),
+                articlePreviewFile: previewFile,
+            });
             navigate("/wiki");
-            // window.location.reload();
+        } catch (error) {
+            const message = error.response?.data;
+            setError(typeof message === "string" && message.trim()
+                ? message
+                : "Не удалось опубликовать статью. Попробуйте ещё раз.");
+        } finally {
+            setIsSaving(false);
         }
     };
-
-    const onSubmitArticle = (e) => {
-        e.preventDefault();
-        const userId = localStorage.getItem('userId');
-        onCreateArticle(userId, articleHeading, articleText);
-    }
 
     const textEditor = (func) => {
         var text = document.querySelector('.new-article__textarea'); 
@@ -51,7 +69,7 @@ function WikiCreate() {
         setArticleText(e);
         setTimeout(() => {
             setArticleHeight(400);
-            var preHeight = document.querySelector('.new-article__text').scrollHeight;
+            var preHeight = document.querySelector('.new-article__text')?.scrollHeight ?? 400;
             setArticleHeight(Math.max(preHeight, 400));
         }, 200);
     }
@@ -65,13 +83,26 @@ function WikiCreate() {
                         <div className="wiki__toolbar">
                             {/* <button type="button" onClick={(e) => textEditor('strong')}>B</button> <u>U</u> */}
                         </div>
-                        <input onChange={(e) => setArticleHeading(e.target.value)} className="new-article__heading" placeholder="Название статьи"></input>
+                        <input value={articleHeading} onChange={(e) => setArticleHeading(e.target.value)} className="new-article__heading" placeholder="Название статьи" disabled={isSaving}/>
+                        <label className="wiki__annotation-field">
+                            Аннотация
+                            <textarea
+                                value={annotation}
+                                onChange={event => setAnnotation(event.target.value)}
+                                placeholder="При пустом поле аннотация формируется из начала статьи"
+                                disabled={isSaving}
+                            />
+                        </label>
+                        <ArticlePreviewInput file={previewFile} onChange={setPreviewFile} disabled={isSaving} />
                         <div className="wiki__text-wrapper">
-                            <textarea style={{height: articleHeight}} onChange={(e) => heightEqualize(e.target.value)} value={articleText} className="new-article__textarea"></textarea>
+                            <textarea style={{height: articleHeight}} onChange={(e) => heightEqualize(e.target.value)} value={articleText} className="new-article__textarea" disabled={isSaving}></textarea>
                             <pre className="new-article__text"><span>{articleText.replaceAll(/\n/g, '\n')}</span></pre>
                             {/* <span className="article__stick">|</span> */}
                         </div>
-                        <button type="submit" className="wiki__create-button">Опубликовать</button>
+                        {error && <p className="wiki__edit-error" role="alert">{error}</p>}
+                        <button type="submit" className="wiki__create-button" disabled={isSaving}>
+                            {isSaving ? "Публикация..." : "Опубликовать"}
+                        </button>
                     </form>
                 </section>
 

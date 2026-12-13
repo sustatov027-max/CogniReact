@@ -168,13 +168,9 @@ export default class Store {
         }
     }
 
-    async createArticle(userId, articleName, articleBody) {
-        try {
-            const response = await createNewArticle(userId, articleName, articleBody);
-            return true;
-        } catch (e) {
-            console.log(e);
-        }
+    async createArticle(userId, articleName, articleBody, options) {
+        await createNewArticle(userId, articleName, articleBody, options);
+        return true;
     }
 
     async getArticles() {
@@ -191,9 +187,9 @@ export default class Store {
         }
     }
 
-    async updateArticle(idArticle, articleName, articleBody) {
+    async updateArticle(idArticle, articleName, articleBody, options) {
         try {
-            const response = await updateArticle(idArticle, articleName, articleBody);
+            const response = await updateArticle(idArticle, articleName, articleBody, options);
             return response.data;
         } catch (e) {
             console.error("Ошибка обновления статьи:", e);

@@ -4,7 +4,7 @@ import Placeholder from '../Profile/img/placeholder.png';
 import { Context } from '../..';
 import banner from '../Settings/img/banner-placeholder.png';
 
-function WikiMiniArticle({article}) {
+function WikiMiniArticle({article, hidden}) {
 
     const navigate = useNavigate();
 
@@ -38,7 +38,7 @@ function WikiMiniArticle({article}) {
     }
 
   return (
-    <li onClick={() => toArticle(article.idArticle)} className="wiki__item article">
+    <li onClick={() => toArticle(article.idArticle)} className="wiki__item article" hidden={hidden}>
         <span className="article__banner"><img src={article.articlePreview ? article.articlePreview : banner} className="article__img"></img></span>
         <div className="article__author author">
             <img src={user?.activeAvatar || article.userProfilePicture || Placeholder} className="author__avatar" alt=""></img>

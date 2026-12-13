@@ -5,6 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import { Context } from '../..';
 import WikiMiniArticle from "./WikiMiniArticle";
 
+const MBTI_TYPES = [
+    "INFJ", "INFP", "ENFP", "ENFJ", "INTJ", "INTP", "ENTP", "ENTJ",
+    "ISTJ", "ISTP", "ESTP", "ESTJ", "ISFJ", "ISFP", "ESFP", "ESFJ",
+];
+
 function Wiki() {
 
     const navigate = useNavigate();
@@ -12,6 +17,7 @@ function Wiki() {
     const {store} = useContext(Context);
 
     const [articles, setArticles] = useState([]);
+    const [selectedType, setSelectedType] = useState(null);
     const [hasLoadError, setHasLoadError] = useState(false);
 
     const [isLoading, setIsLoading] = useState(true);
@@ -42,6 +48,16 @@ function Wiki() {
         fetchArticles();
     }, [fetchArticles]);
 
+    const typeMention = selectedType
+        ? new RegExp(`(?:^|[^\\p{L}\\p{N}_])${selectedType}(?=$|[^\\p{L}\\p{N}_])`, "iu")
+        : null;
+    const visibleArticleIds = typeMention
+        ? new Set(articles.filter(({ articleName, annotation }) =>
+            typeMention.test(articleName ?? "") || typeMention.test(annotation ?? ""))
+            .map(article => article.idArticle))
+        : null;
+    const visibleCount = visibleArticleIds?.size ?? articles.length;
+
     return (
         <div className="wiki">
            <div className="wiki__wrapper">
@@ -49,9 +65,13 @@ function Wiki() {
                     <h1 className="wiki__heading">ВИКИ «Cogni» <span className="wiki__icon" onClick={(e) => toCreateArticle()}><CreateIcon/></span></h1>
                     <div className="wiki__posts">
                         <h2 className="wiki__posts--heading">Публикации</h2>
-                        <ul className={`wiki__list${articles.length === 0 ? " wiki__list--empty" : ""}`}>
+                        <ul id="wiki-publications" className={`wiki__list${visibleCount === 0 ? " wiki__list--empty" : ""}`}>
                             {articles.map(article => (
-                                <WikiMiniArticle key={article.idArticle} article={article}/>
+                                <WikiMiniArticle
+                                    key={article.idArticle}
+                                    article={article}
+                                    hidden={visibleArticleIds !== null && !visibleArticleIds.has(article.idArticle)}
+                                />
                             ))}
                         </ul>
                         {isLoading && <p className="wiki__status" role="status">Загрузка публикаций...</p>}
@@ -63,32 +83,39 @@ function Wiki() {
                                 </button>
                             </div>
                         )}
-                        {!isLoading && !hasLoadError && articles.length === 0 && (
-                            <p className="wiki__status">Пока нет публикаций.</p>
+                        {!isLoading && !hasLoadError && visibleCount === 0 && (
+                            <p className="wiki__status" role="status">
+                                {selectedType && articles.length > 0
+                                    ? `Нет публикаций с упоминанием ${selectedType}.`
+                                    : "Пока нет публикаций."}
+                            </p>
                         )}
                     </div>
                 </section>
 
-                <section className="wiki__types types">
-                    <h3 className="types__heading">Типы личности</h3>
+                <section className="wiki__types types" aria-labelledby="wiki-types-heading">
+                    <h3 className="types__heading" id="wiki-types-heading">Типы личности</h3>
+                    <p className="types__hint">По заголовкам и аннотациям</p>
                     <ul className="types__list">
-                        <li className="types__item">INFJ</li>
-                        <li className="types__item">INFP</li>
-                        <li className="types__item">ENFP</li>
-                        <li className="types__item">ENFJ</li>
-                        <li className="types__item">INTJ</li>
-                        <li className="types__item">INTP</li>
-                        <li className="types__item">ENTP</li>
-                        <li className="types__item">ENTJ</li>
-                        <li className="types__item">ISTJ</li>
-                        <li className="types__item">ISTP</li>
-                        <li className="types__item">ESTP</li>
-                        <li className="types__item">ESTJ</li>
-                        <li className="types__item">ISFJ</li>
-                        <li className="types__item">ISFP</li>
-                        <li className="types__item">ESFP</li>
-                        <li className="types__item">ESFJ</li>
+                        {MBTI_TYPES.map(type => (
+                            <li key={type}>
+                                <button
+                                    type="button"
+                                    className="types__item types__filter"
+                                    aria-controls="wiki-publications"
+                                    aria-pressed={selectedType === type}
+                                    onClick={() => setSelectedType(current => current === type ? null : type)}
+                                >
+                                    {type}
+                                </button>
+                            </li>
+                        ))}
                     </ul>
+                    {selectedType && (
+                        <button className="types__reset" type="button" onClick={() => setSelectedType(null)}>
+                            Сбросить фильтр
+                        </button>
+                    )}
                 </section>
            </div>
         </div>

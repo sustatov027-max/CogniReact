@@ -246,25 +246,20 @@ export const checkSubscribe = async (friendId) => {
     }
 }
 
-export const createNewArticle = async (userId, articleName, articleBody, articleImg, annotation) => {
-    try {
-        let formData = new FormData();
-        formData.append('articleName', articleName);
-        formData.append('articleBody', articleBody);
-        formData.append('idUser', userId);
-        formData.append('annotation', annotation);
+export const createNewArticle = (userId, articleName, articleBody, { articleImg, annotation, articlePreviewFile } = {}) => {
+    const formData = new FormData();
+    formData.append('articleName', articleName);
+    formData.append('articleBody', articleBody);
+    formData.append('idUser', userId);
+    if (annotation) formData.append('Annotation', annotation);
+    articleImg?.forEach(file => formData.append('Files', file));
+    if (articlePreviewFile) formData.append('ArticlePreviewFile', articlePreviewFile);
 
-        
-        if(articleImg) {
-            articleImg.map(file => formData.append('Files', file))
-        }
-
-        let response = await $api.post("/Article/CreateArticle", formData, { headers: { "Content-type": "multipart/form-data" },});
-        return response;
-    } catch(e) {
-        console.log(e);
-    }
-}
+    return $api.post("/Article/CreateArticle", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+        preservePageOnAuthError: true,
+    });
+};
 
 export const getAllArticles = async () => {
     let response = await $api.get("Article/GetArticlesPreviews", { timeout: 10000 });
@@ -281,18 +276,21 @@ export const getCurrentArticle = async (id) => {
     }
 }
 
-export const updateArticle = async (idArticle, articleName, articleBody) => {
+export const updateArticle = async (idArticle, articleName, articleBody, { annotation, articlePreviewFile } = {}) => {
     try {
         const formData = new FormData();
 
         formData.append("IdArticle", idArticle);
         formData.append("ArticleName", articleName);
         formData.append("ArticleBody", articleBody);
+        if (annotation) formData.append("Annotation", annotation);
+        if (articlePreviewFile) formData.append("ArticlePreviewFile", articlePreviewFile);
 
         const response = await $api.put(
             "/Article/UpdateArticle",
             formData,
             {
+                preservePageOnAuthError: true,
                 headers: {
                     "Content-Type": "multipart/form-data"
                 }
