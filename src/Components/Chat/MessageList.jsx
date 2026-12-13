@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { HubConnectionState } from "@microsoft/signalr";
 
 // chatId is very important! We cant get it from chatObject due query param
-export default function MessageList({chatId, getUsername, chatObject, userId, onClose, chatMsgs, connectionRef, startDmOnMessage}) {
+export default function MessageList({chatId, getUsername, chatObject, userId, onClose, chatMsgs, connectionRef, startDmOnMessage, runMessageAction}) {
     const [inputText, setInputText] = useState("");
     const [ext, setExt] = useState([]);
 
@@ -120,11 +120,11 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
             if (conn?.state !== HubConnectionState.Connected) {
                 return;
             }
-            const incomingMessages = Object.values(chatMsgs).filter(msg =>
-                String(msg.chatId) === String(chatId) && String(msg.senderId) !== String(userId) && !msg.isFunctional);
-            if (incomingMessages.length === 0) return;
+            const unreadMessages = Object.values(chatMsgs).filter(msg =>
+                String(msg.chatId) === String(chatId) && (msg.isFunctional || String(msg.senderId) !== String(userId)));
+            if (unreadMessages.length === 0) return;
             const lastMessageId = Math.max(
-                ...incomingMessages.map(msg => Number(msg.messageId))
+                ...unreadMessages.map(msg => Number(msg.messageId))
             );
             if (lastMessageId <= lastReadRef.current) return;
             lastReadRef.current = lastMessageId;
@@ -132,8 +132,8 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
                 if (lastReadRef.current === lastMessageId) {
                     lastReadRef.current = -1;
                 }
-                    console.error("Ошибка отметки прочтения:", error);
-                });
+                console.error("Ошибка отметки прочтения:", error);
+            });
         };
         markAsRead();
         document.addEventListener("visibilitychange", markAsRead);
@@ -268,7 +268,7 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
                             key={id}
                             messageObject={msg}
                             userId={userId}
-                            connectionRef={connectionRef}
+                            runMessageAction={runMessageAction}
                         />
                     ))}
             </div>

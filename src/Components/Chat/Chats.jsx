@@ -48,6 +48,66 @@ export default function Chats() {
     const [startDmOnMessage, setStartDmOnMessage] = useState(null);
     const [connection, setConnection] = useState(null);
     const connectionRef = useRef(null);
+    const pendingMessageAction = useRef(null);
+
+    const finishMessageAction = (error) => {
+        const action = pendingMessageAction.current;
+        if (!action) return;
+
+        pendingMessageAction.current = null;
+        clearTimeout(action.timeout);
+        if (error) {
+            action.reject(error);
+        } else {
+            action.resolve();
+        }
+    };
+
+    const runMessageAction = ({ chatId, messageId }, newMessage) => {
+        const conn = connectionRef.current;
+        if (conn?.state !== signalR.HubConnectionState.Connected) {
+            return Promise.reject(new Error("Нет подключения к чату. Попробуйте ещё раз."));
+        }
+        if (pendingMessageAction.current) {
+            return Promise.reject(new Error("Дождитесь завершения предыдущего действия."));
+        }
+
+        const isEdit = newMessage !== undefined;
+        return new Promise((resolve, reject) => {
+            const action = {
+                chatId,
+                messageId,
+                newMessage,
+                event: isEdit ? "MsgEdited" : "MsgDeleted",
+                resolve,
+                reject,
+                timeout: setTimeout(() => {
+                    finishMessageAction(new Error("Сервер не подтвердил действие. Проверьте сообщение и попробуйте ещё раз."));
+                }, 10000),
+            };
+            pendingMessageAction.current = action;
+
+            const request = isEdit
+                ? conn.invoke("EditMessage", messageId, newMessage)
+                : conn.invoke("DeleteMessage", messageId);
+            request.catch(error => {
+                if (pendingMessageAction.current === action) {
+                    console.error("Ошибка действия с сообщением:", error);
+                    finishMessageAction(new Error("Не удалось выполнить действие. Проверьте подключение и попробуйте ещё раз."));
+                }
+            });
+        });
+    };
+
+    const confirmMessageAction = (event, notification) => {
+        const action = pendingMessageAction.current;
+        if (action?.event === event
+            && String(action.chatId) === String(notification.chatId)
+            && Number(action.messageId) === Number(notification.messageId)
+            && (event !== "MsgEdited" || action.newMessage === notification.newMessage)) {
+            finishMessageAction();
+        }
+    };
 
     const {store} = useContext(Context);
 
@@ -193,6 +253,7 @@ export default function Chats() {
 
         return () => {
             isMounted = false;
+            finishMessageAction(new Error("Подключение к чату закрыто."));
             if (connectionRef.current) {
                 connectionRef.current.off("ChatList");
                 connectionRef.current.off("NewChatAdded");
@@ -210,6 +271,10 @@ export default function Chats() {
 
     const setupChatHandlers = (conn) => {
         conn.on("ErrorResponse", (reason) => {
+            if (pendingMessageAction.current) {
+                finishMessageAction(new Error(String(reason)));
+                return;
+            }
             showToast(String(reason));
         });
         // Обработчик списка чатов
@@ -279,7 +344,7 @@ export default function Chats() {
         });
 
         conn.on("NewMsg", (msg) => {
-            const isIncoming = String(msg.senderId) !== String(userId);
+            const countsAsUnread = msg.isFunctional || String(msg.senderId) !== String(userId);
             const isActiveChat = String(msg.chatId) === String(chatOpenRef.current);
             if (isActiveChat) {
                 setChatMsgs(prev => ({
@@ -300,8 +365,7 @@ export default function Chats() {
                     [msg.chatId]: {
                         ...chat,
                         lastMessage: new MessageObject(msg),
-                        unreadCount: (chat.unreadCount ?? 0)
-                            + (isIncoming ? 1 : 0)
+                        unreadCount: (chat.unreadCount ?? 0) + (countsAsUnread ? 1 : 0)
                     }
                 };
             });
@@ -338,6 +402,7 @@ export default function Chats() {
                     }
                 };
             });
+            confirmMessageAction("MsgEdited", notification);
         });
 
         conn.on("MsgDeleted", (notification) => {
@@ -362,6 +427,7 @@ export default function Chats() {
                     }
                 };
             });
+            confirmMessageAction("MsgDeleted", notification);
         });
 
         conn.on("MsgsReaden", ({ chatId, unreadCount }) => {
@@ -437,6 +503,7 @@ export default function Chats() {
                     chatId={chatOpen} 
                     onClose={closeChat} 
                     connectionRef={connectionRef} 
+                    runMessageAction={runMessageAction}
                     chatMsgs={chatMsgs} 
                     startDmOnMessage={startDmOnMessage}
                 />

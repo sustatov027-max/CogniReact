@@ -1,43 +1,95 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
-import ChatItem from './ChatItem';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import "./Messages.css"
-import { apiBase, MINIO_API_URL, showToast } from '../../services/globals';
+import { MINIO_API_URL } from '../../services/globals';
 import { getFileExtension } from './MessageList';
 
-export default function MessageItem({userId, messageObject, connectionRef}) {
+export default function MessageItem({userId, messageObject, runMessageAction}) {
     const [isEditing, setIsEditing] = useState(false);
+    const [showActions, setShowActions] = useState(false);
     const [editText, setEditText] = useState(messageObject.msg);
-    const isOwn = messageObject.senderId == userId;
+    const [isSaving, setIsSaving] = useState(false);
+    const [actionError, setActionError] = useState("");
+    const actionButton = useRef(null);
+    const actionPanel = useRef(null);
+    const editor = useRef(null);
+    const actionPanelId = useId();
+    const isOwn = String(messageObject.senderId) === String(userId);
     const date = new Date(messageObject.date);
     const dateTimeStr = date.toLocaleString('en-US', { hour: 'numeric', minute: 'numeric', hour12: false });
-    if (!messageObject.isFunctional) {
-        console.log("MESSAGE ID:", messageObject.messageId);
-        console.log("SENDER:", messageObject.senderId);
-        console.log("STATUSES:", messageObject.messageStatuses);
-    }
-    const saveEdit = async () => {
-        const newMessage = editText.trim();
-        if (!newMessage) {
-            showToast("Сообщение не может быть пустым");
-            return;
-        }
+
+    useLayoutEffect(() => {
+        if (isEditing) editor.current?.focus();
+    }, [isEditing]);
+
+    useLayoutEffect(() => {
+        if (!showActions) return;
+
+        const button = actionButton.current;
+        const panel = actionPanel.current;
+        const anchor = button.getBoundingClientRect();
+        const { width, height } = panel.getBoundingClientRect();
+        const edge = 8;
+        const gap = 4;
+        const below = anchor.bottom + gap;
+        const above = anchor.top - height - gap;
+        const top = below + height > window.innerHeight - edge && above >= edge ? above : below;
+        panel.style.top = `${Math.max(edge, Math.min(top, window.innerHeight - height - edge))}px`;
+        panel.style.left = `${Math.max(edge, Math.min(anchor.right - width, window.innerWidth - width - edge))}px`;
+        panel.querySelector("button")?.focus({ preventScroll: true });
+
+        const close = () => setShowActions(false);
+        const closeOutside = (event) => {
+            if (!panel.contains(event.target) && !button.contains(event.target)) close();
+        };
+        const handleEscape = (event) => {
+            if (event.key === "Escape") {
+                close();
+                button.focus({ preventScroll: true });
+            }
+        };
+
+        document.addEventListener("pointerdown", closeOutside);
+        document.addEventListener("focusin", closeOutside);
+        document.addEventListener("keydown", handleEscape);
+        window.addEventListener("resize", close);
+        window.addEventListener("scroll", close, true);
+        return () => {
+            document.removeEventListener("pointerdown", closeOutside);
+            document.removeEventListener("focusin", closeOutside);
+            document.removeEventListener("keydown", handleEscape);
+            window.removeEventListener("resize", close);
+            window.removeEventListener("scroll", close, true);
+        };
+    }, [showActions]);
+
+    const submitAction = async (newMessage) => {
+        setActionError("");
+        setIsSaving(true);
         try {
-            await connectionRef.current.invoke("EditMessage", messageObject.messageId, newMessage);
+            await runMessageAction(messageObject, newMessage);
             setIsEditing(false);
         } catch (error) {
-            console.error("Ошибка редактирования:", error);
-            showToast("Не удалось изменить сообщение");
+            setActionError(error.message);
+        } finally {
+            setIsSaving(false);
         }
     };
 
-    const deleteMessage = async () => {
-        if (!window.confirm("Удалить это сообщение?")) return;
-        try {
-            await connectionRef.current.invoke("DeleteMessage", messageObject.messageId);
-        } catch (error) {
-            console.error("Ошибка удаления:", error);
-            showToast("Не удалось удалить сообщение");
+    const saveEdit = async () => {
+        const newMessage = editText.trim();
+        if (!newMessage) {
+            setActionError("Сообщение не может быть пустым");
+            return;
         }
+        await submitAction(newMessage);
+    };
+
+    const deleteMessage = () => {
+        setShowActions(false);
+        actionButton.current?.focus({ preventScroll: true });
+        if (!window.confirm("Удалить это сообщение?")) return;
+        submitAction();
     };
 
     if (messageObject.isFunctional) {
@@ -50,16 +102,29 @@ export default function MessageItem({userId, messageObject, connectionRef}) {
         <div className="chat__message-wrapper">
             <div className={isOwn ? "chat__message chat__message--own" : "chat__message"}>
                 {isEditing ? (
-                    <>
-                        <textarea value={editText} onChange={e => setEditText(e.target.value)}/>
-                        <button onClick={saveEdit}>Сохранить</button>
-                        <button onClick={() => {
-                            setEditText(messageObject.msg);
-                            setIsEditing(false);
-                        }}>
-                            Отмена
-                        </button>
-                    </>
+                    <div className="chat__message-editor">
+                        <textarea
+                            aria-label="Текст сообщения"
+                            ref={editor}
+                            value={editText}
+                            disabled={isSaving}
+                            onChange={event => {
+                                setEditText(event.target.value);
+                                setActionError("");
+                            }}
+                        />
+                        <div className="chat__message-editor-actions">
+                            <button type="button" onClick={saveEdit} disabled={isSaving}>
+                                {isSaving ? "Сохраняем…" : "Сохранить"}
+                            </button>
+                            <button type="button" disabled={isSaving} onClick={() => {
+                                setIsEditing(false);
+                                setActionError("");
+                            }}>
+                                Отмена
+                            </button>
+                        </div>
+                    </div>
                 ) : (
                     <>
                         <span>{messageObject.msg}</span>
@@ -68,17 +133,36 @@ export default function MessageItem({userId, messageObject, connectionRef}) {
                         <span className="chat__time">{dateTimeStr}</span>
                         {isOwn && (
                             <div className="chat__message-actions">
-                                <button onClick={() => {
-                                    setEditText(messageObject.msg ?? "");
-                                    setIsEditing(true);
-                                }}>
-                                    Редактировать
+                                <button
+                                    type="button"
+                                    ref={actionButton}
+                                    aria-label={isSaving ? "Удаляем сообщение" : "Действия с сообщением"}
+                                    aria-expanded={showActions}
+                                    aria-controls={showActions ? actionPanelId : undefined}
+                                    disabled={isSaving}
+                                    onClick={() => setShowActions(!showActions)}
+                                >
+                                    ⋯
                                 </button>
-                                <button onClick={deleteMessage}>Удалить</button>
+                                {showActions && createPortal(
+                                    <div className="chat__message-action-panel" id={actionPanelId} ref={actionPanel}>
+                                        <button type="button" onClick={() => {
+                                            setShowActions(false);
+                                            setActionError("");
+                                            setEditText(messageObject.msg ?? "");
+                                            setIsEditing(true);
+                                        }}>
+                                            Редактировать
+                                        </button>
+                                        <button type="button" onClick={deleteMessage}>Удалить</button>
+                                    </div>,
+                                    document.body
+                                )}
                             </div>
                         )}
                     </>
                 )}
+                {actionError && <p className="chat__message-error" role="alert">{actionError}</p>}
             </div>
         </div>
     );

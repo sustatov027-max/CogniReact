@@ -236,6 +236,110 @@
     background: var(--col-addons);
 }
 
+.chat__message--own:has(.chat__message-actions) {
+    min-height: 32px;
+    padding-inline-end: 42px;
+}
+
+.chat__message-actions {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: 12px;
+}
+
+.chat__message-action-panel {
+    position: fixed;
+    z-index: 20;
+    display: grid;
+    gap: 2px;
+    min-width: 144px;
+    max-width: calc(100vw - 16px);
+    padding: 4px;
+    border: 1px solid var(--col-bg-sections-hover);
+    border-radius: 10px;
+    background: var(--col-bg-header);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+    font-family: Montserrat, sans-serif;
+}
+
+.chat__message-action-panel button {
+    text-align: left;
+}
+
+.chat__message-action-panel button:hover,
+.chat__message-action-panel button:focus-visible {
+    background: var(--col-bg-sections-hover);
+}
+
+.chat__message-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.chat__message-editor {
+    display: grid;
+    gap: 6px;
+}
+
+.chat__message-editor textarea {
+    width: 100%;
+    min-height: 60px;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--col-bg-header);
+    color: var(--col-text-main);
+    font: inherit;
+    resize: vertical;
+}
+
+.chat__message-actions button,
+.chat__message-action-panel button,
+.chat__message-editor button {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--col-bg-header);
+    color: var(--col-text-main);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.chat__message-actions button {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-block: 4px solid transparent;
+    border-inline: 3px solid transparent;
+    background-clip: padding-box;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.chat__message-actions button:disabled,
+.chat__message-editor button:disabled {
+    opacity: 0.7;
+    cursor: default;
+}
+
+.chat__edited {
+    margin-inline-start: 6px;
+    font-size: 12px;
+}
+
+.chat__message-error {
+    margin: 6px 0 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--col-bg-header);
+    color: #ffb6b6;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
 .chat__message-func {
     width: 100%;
     text-align: center;
