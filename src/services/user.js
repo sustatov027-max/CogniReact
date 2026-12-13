@@ -278,6 +278,11 @@ export const updateImageAvatar = async (Img) => {
     }
 }
 
+export const removeImageAvatar = async () => {
+    const response = await $api.delete("/User/RemoveAvatar");
+    return response;
+}
+
 export const updateImageBanner = async (Img, onUploadProgress) => {
     let formData = new FormData();
 
