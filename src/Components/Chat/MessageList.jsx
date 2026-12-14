@@ -234,7 +234,7 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
                 return;
             }
             lastTypingRef.current = now;
-            conn.invoke("Typing", String(chatId)).catch(error => {
+            conn.invoke("SendTyping", String(chatId)).catch(error => {
                 console.error("Ошибка Typing:", error);
             });
         };

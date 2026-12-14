@@ -451,12 +451,12 @@ export default function Chats() {
             if (connection.state !== signalR.HubConnectionState.Connected) {
                 return;
             }
-            connection.invoke("ImHere").catch(error => {
-                console.error("Ошибка ImHere:", error);
+            connection.invoke("Heartbeat").catch(error => {
+                console.error("Ошибка Heartbeat:", error);
             });
         };
         sendHeartbeat();
-        const timer = setInterval(sendHeartbeat, 1000);
+        const timer = setInterval(sendHeartbeat, 30000);
         return () => clearInterval(timer);
     }, [connection]);
 

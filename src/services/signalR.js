@@ -4,6 +4,9 @@ import { CHAT_API_URL, showToast } from "./globals.js";
 let connection = null;
 
 export async function startSignalRConnection(token) {
+    console.log("startSignalRConnection called (CogniReact/src/services/signalR.js)");
+    console.log("SignalR URL:", `${apiBase}/chat/hub?token=${token}`);
+
     if (connection) {
         console.warn("SignalR connection already exists. Closing existing connection...");
         await stopSignalRConnection();
