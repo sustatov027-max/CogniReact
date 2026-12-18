@@ -16,16 +16,16 @@ export default function ChatItem({
     let dmUser = chat.isDm ? (chat.members[0] == userId ? chat.members[1] : chat.members[0]) : null;
 
     var userId = localStorage.getItem("userId");
-    var last_msg = chat.lastMessage.isFunctional ? (
-        <div className="preview_message_style">{chat.lastMessage.msg}</div>
+    var last_msg = chat.lastMessage?.isFunctional ? (
+        <div className="preview_message_style">{chat.lastMessage?.msg}</div>
     ) : (
     <div className="flex-row truncate">
-        <div style={{marginRight: "6px"}} className="preview_username">{userId == chat.lastMessage.senderId ? "Вы:" : chat.isDm ? "" : chat.lastMessage.senderId + ": "}</div>
-        <div className="preview_message_style">{chat.lastMessage.msg}</div>
+        <div style={{marginRight: "6px"}} className="preview_username">{userId == chat.lastMessage?.senderId ? "Вы:" : chat.isDm ? "" : (chat.lastMessage?.senderId ? chat.lastMessage.senderId + ": " : "")}</div>
+        <div className="preview_message_style">{chat.lastMessage?.msg ?? ""}</div>
     </div>
    );
 
-    const date = new Date(chat.lastMessage.date);
+    const date = chat.lastMessage?.date ? new Date(chat.lastMessage.date) : new Date();
     const dateTimeStr = date.toLocaleString('en-US', {year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: false });
     let [dateTimeStrDay, dateTimeStrTime] = dateTimeStr.split(',');
     let dateTimeStrDayDivided = dateTimeStrDay.split('/');

@@ -72,7 +72,7 @@ export function uuidv4() {
 }
 
 export const COGNI_API_URL ="http://localhost:5279";
-export const CHAT_API_URL = "http://localhost:15108";
+export const CHAT_API_URL = "http://localhost:5108";
 export const MINIO_API_URL = "http://212.22.82.127:9111";
 
 

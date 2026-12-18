@@ -45,6 +45,7 @@ export default function Chats() {
     const chatOpenRef = useRef(null);
     chatOpenRef.current = chatOpen;
     const [chatMsgs, setChatMsgs] = useState({});
+    const [chatReadByOther, setChatReadByOther] = useState({});
     const [startDmOnMessage, setStartDmOnMessage] = useState(null);
     const [connection, setConnection] = useState(null);
     const connectionRef = useRef(null);
@@ -146,9 +147,25 @@ export default function Chats() {
         getMsgs(chatId, -1, false, 30);
     };
 
-    const tryOpenDm = (userId) => {
-        let id = dms[userId] ?? userId;
-        openChat(id);
+    const tryOpenDm = (targetUserId) => {
+        const targetId = String(targetUserId);
+        const existingChatId = dms[targetId];
+        if (existingChatId) {
+            openChat(existingChatId);
+            return;
+        }
+        chatOpenRef.current = targetId;
+        setChatOpen(targetId);
+        setChatMsgs({});
+        setStartDmOnMessage(true);
+    };
+
+    const createGroup = async (groupName, memberIds) => {
+        const conn = connectionRef.current;
+        if (conn?.state !== signalR.HubConnectionState.Connected) {
+            throw new Error("Нет подключения к чату");
+        }
+        await conn.invoke("CreateGroup", groupName.trim(), memberIds.map(String));
     };
 
     const closeChat = () => {
@@ -250,6 +267,7 @@ export default function Chats() {
             conn.off("MsgDeleted");
             conn.off("ErrorResponse");
             conn.off("MsgsReaden");
+            conn.off("ChatReadStatus");
             conn.stop().catch(error => console.error("Error stopping SignalR connection:", error));
         };
     }, [currentToken]);
@@ -415,7 +433,14 @@ export default function Chats() {
             confirmMessageAction("MsgDeleted", notification);
         });
 
-        conn.on("MsgsReaden", ({ chatId, unreadCount }) => {
+        conn.on("MsgsReaden", ({ chatId, unreadCount, user_id, lastMessageId }) => {
+            if (user_id && String(user_id) !== String(userId)) {
+                setChatReadByOther(prev => ({
+                    ...prev,
+                    [chatId]: Math.max(prev[chatId] ?? 0, Number(lastMessageId ?? 0))
+                }));
+                return;
+            }
             setChats(prev => {
                 const chat = prev[chatId];
                 if (!chat) return prev;
@@ -427,6 +452,13 @@ export default function Chats() {
                     }
                 };
             });
+        });
+
+        conn.on("ChatReadStatus", ({ chatId, lastReadMessageId }) => {
+            setChatReadByOther(prev => ({
+                ...prev,
+                [chatId]: Math.max(prev[chatId] ?? 0, Number(lastReadMessageId ?? 0))
+            }));
         });
     };
 
@@ -467,7 +499,13 @@ export default function Chats() {
     }
 
     if (!connection) {
-        return <div></div>;
+        return (
+            <div className="messages">
+                <div className="messages__chat" style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "var(--col-text-desc)", fontFamily: "Montserrat" }}>
+                    Подключение к чату...
+                </div>
+            </div>
+        );
     }
 
     return (
@@ -478,6 +516,8 @@ export default function Chats() {
                 userId={userId} 
                 shown={chatOpen == null} 
                 onClick={openChat}
+                onStartDm={tryOpenDm}
+                onCreateGroup={createGroup}
             />
             {chatOpen == null ||
                 <MessageList 
@@ -490,6 +530,7 @@ export default function Chats() {
                     connectionRef={connectionRef} 
                     runMessageAction={runMessageAction}
                     chatMsgs={chatMsgs} 
+                    lastReadByOther={Number(chatReadByOther[chatOpen] ?? 0)}
                     startDmOnMessage={startDmOnMessage}
                 />
             }

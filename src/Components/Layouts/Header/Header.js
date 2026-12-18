@@ -60,8 +60,11 @@ function Header() {
   };
 
   useEffect(() => {
-
     const userId = localStorage.getItem('userId');
+    const accessToken = localStorage.getItem('aToken');
+    if (!userId || !accessToken) {
+      return;
+    }
 
     const fetchUserImage = async () => {
       try {

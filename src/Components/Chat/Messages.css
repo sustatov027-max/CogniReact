@@ -15,12 +15,44 @@
     border-radius: 20px;
     padding: 20px 30px;
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin-bottom: 10px;
     font-family: Play;
     font-size: 48px;
     color: var(--col-text-main);
     font-weight: 600;
+}
+
+.messages__actions {
+    display: flex;
+    gap: 10px;
+}
+
+.messages__action-btn {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 12px;
+    background: var(--col-addons);
+    color: white;
+    font-family: Montserrat, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.messages__action-btn:hover {
+    opacity: 0.9;
+}
+
+.messages__empty {
+    color: var(--col-text-desc);
+    font-family: Montserrat, sans-serif;
+    font-size: 16px;
+    text-align: center;
+    margin-top: 40px;
+    line-height: 1.5;
 }
 
 .messages__chats {
@@ -360,7 +392,8 @@
 }
 
 .chat__message--own .chat__time {
-    left: -40px;
+    left: -62px;
+    right: auto;
 }
 
 .chat__time {
@@ -368,7 +401,21 @@
     position: absolute;
     right: -40px;
     font-size: 13px;
-    color: var(--col-text-desc)
+    color: var(--col-text-desc);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+
+.chat__ticks {
+    font-size: 12px;
+    letter-spacing: -2px;
+    color: var(--col-text-desc);
+}
+
+.chat__ticks--read {
+    color: var(--col-highlight);
 }
 
 .chat__write {
@@ -418,4 +465,163 @@
 
 .chat__status--typing {
     color: #8065bd;
+}
+
+.chat-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+.chat-modal {
+    width: 100%;
+    max-width: 440px;
+    max-height: 80vh;
+    background: var(--col-bg-sections);
+    border: 1px solid var(--col-bg-sections-hover);
+    border-radius: 20px;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-family: Montserrat, sans-serif;
+    color: var(--col-text-main);
+}
+
+.chat-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.chat-modal__title {
+    font-family: Play, sans-serif;
+    font-size: 24px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.chat-modal__close {
+    background: none;
+    border: none;
+    color: var(--col-text-desc);
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.chat-modal__form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+
+.chat-modal__input {
+    width: 100%;
+    height: 40px;
+    padding: 8px 14px;
+    border: 1px solid var(--col-bg-sections-hover);
+    border-radius: 12px;
+    background: var(--col-bg-header);
+    color: white;
+    font-family: Montserrat, sans-serif;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.chat-modal__users {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.chat-modal__user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 12px;
+    background: var(--col-bg-header);
+    color: var(--col-text-main);
+    cursor: pointer;
+    text-align: left;
+    font-family: Montserrat, sans-serif;
+}
+
+.chat-modal__user:hover,
+.chat-modal__user--selected {
+    background: var(--col-bg-sections-hover);
+}
+
+.chat-modal__avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.chat-modal__user-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.chat-modal__user-name {
+    font-size: 14px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-modal__user-mbti {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--col-highlight);
+}
+
+.chat-modal__check {
+    font-weight: 700;
+    color: var(--col-highlight);
+}
+
+.chat-modal__submit {
+    height: 42px;
+    border: none;
+    border-radius: 12px;
+    background: var(--col-addons);
+    color: white;
+    font-family: Montserrat, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.chat-modal__submit:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.chat-modal__error {
+    color: #ffb6b6;
+    font-size: 13px;
+}
+
+.chat-modal__hint {
+    color: var(--col-text-desc);
+    font-size: 14px;
+    text-align: center;
+    padding: 16px 0;
 }

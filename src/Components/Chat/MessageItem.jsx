@@ -4,7 +4,7 @@ import "./Messages.css"
 import { MINIO_API_URL } from '../../services/globals';
 import { getFileExtension } from './MessageList';
 
-export default function MessageItem({userId, messageObject, runMessageAction}) {
+export default function MessageItem({userId, messageObject, lastReadByOther = 0, runMessageAction}) {
     const [isEditing, setIsEditing] = useState(false);
     const [showActions, setShowActions] = useState(false);
     const [editText, setEditText] = useState(messageObject.msg);
@@ -130,7 +130,17 @@ export default function MessageItem({userId, messageObject, runMessageAction}) {
                         <span>{messageObject.msg}</span>
                         {messageObject.attachments?.map(link => createMediaComponent(link))}
                         {messageObject.isEdited && (<span className="chat__edited">изменено</span>)}
-                        <span className="chat__time">{dateTimeStr}</span>
+                        <span className="chat__time">
+                            {dateTimeStr}
+                            {isOwn && (
+                                <span
+                                    className={`chat__ticks ${Number(messageObject.messageId) <= Number(lastReadByOther) ? "chat__ticks--read" : ""}`}
+                                    title={Number(messageObject.messageId) <= Number(lastReadByOther) ? "Прочитано" : "Отправлено"}
+                                >
+                                    {Number(messageObject.messageId) <= Number(lastReadByOther) ? "✓✓" : "✓"}
+                                </span>
+                            )}
+                        </span>
                         {isOwn && (
                             <div className="chat__message-actions">
                                 <button
