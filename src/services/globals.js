@@ -1,4 +1,4 @@
-export const DEV = true;//import.meta.env.DEV;
+export const DEV = process.env.NODE_ENV === "development";
 // console.log("ISDEV: ", DEV)
 // ChatService addr
 export const apiBase = DEV ? "http://127.0.0.1:5108" : "/api"
@@ -71,9 +71,9 @@ export function uuidv4() {
     );
 }
 
-export const COGNI_API_URL ="http://localhost:5279";
-export const CHAT_API_URL = "http://localhost:5108";
-export const MINIO_API_URL = "http://212.22.82.127:9111";
+export const COGNI_API_URL = process.env.REACT_APP_COGNI_API_URL || (DEV ? "http://localhost:5279" : "/api");
+export const CHAT_API_URL = process.env.REACT_APP_CHAT_API_URL || (DEV ? "http://localhost:5108" : "/api");
+export const MINIO_API_URL = process.env.REACT_APP_MINIO_API_URL ?? (DEV ? "http://127.0.0.1:9000" : "");
 
 
 export function showToast(message) {

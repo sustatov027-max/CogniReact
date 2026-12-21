@@ -11,6 +11,8 @@ import { Context } from "../..";
 import { useNavigate } from 'react-router-dom';
 import { HubConnectionState } from "@microsoft/signalr";
 
+import { uploadChatFiles } from '../../services/user';
+
 // chatId is very important! We cant get it from chatObject due query param
 export default function MessageList({chatId, getUsername, chatObject, userId, onClose, chatMsgs, lastReadByOther = 0, connectionRef, startDmOnMessage, runMessageAction}) {
     const [inputText, setInputText] = useState("");
@@ -72,28 +74,24 @@ export default function MessageList({chatId, getUsername, chatObject, userId, on
         }
         uploadFiles(files, as_media);
     }
-    const uploadFiles = async (files, as_media=false) => {
-        const formData = new FormData();
-        for (let i = 0; i < files.length; i++) {
-            formData.append("files", files[i]);
+    const uploadFiles = async (files, as_media = false) => {
+    try {
+        const response = await uploadChatFiles(files);
+        const data = response.data;
+
+        console.log("Files uploaded successfully:", data);
+
+        let links = data.links;
+        if (!as_media) {
+            links = data.links.map(l => "FILE::" + l);
         }
-        try {
-            const response = await fetch(`${COGNI_API_URL}/chat/files/upload`, {
-                method: "POST",
-                body: formData
-            });
-            if (!response.ok) {
-                throw new Error("Upload failed");
-            }
-            const data = await response.json();
-            console.log("Files uploaded successfully:", data);
-            var links = data.links
-            if (!as_media) {links = data.links.map(l => "FILE::" + l);}
-            sendMessage(links);
-        } catch (error) {
-            showToast("Error uploading files: " + error.message);
-        }
+
+        sendMessage(links);
+    } catch (error) {
+        console.error("File upload error:", error.response?.data || error);
+        showToast("Error uploading files: " + (error.response?.status || error.message));
     }
+};
 
     let dmUser = chatObject == null ? chatId : chatObject.isDm ? (chatObject.members[0] == userId ? chatObject.members[1] : chatObject.members[0]) : null;
 

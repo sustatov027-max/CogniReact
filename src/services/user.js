@@ -89,6 +89,20 @@ $api.interceptors.response.use((response) => response, async (error) => {
     return $api.request(originalRequest);
 });
 
+export const uploadChatFiles = (files) => {
+    const formData = new FormData();
+
+    for (const file of files) {
+        formData.append("files", file);
+    }
+
+    return $api.post("/chat/files/upload", formData, {
+        headers: {
+            "Content-Type": "multipart/form-data",
+        },
+    });
+};
+
 export const getTagCatalog = () => $api.get("/UserTag/GetTagCatalog");
 
 export const getUserTagSelection = (userId) =>
